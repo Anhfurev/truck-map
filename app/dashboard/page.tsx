@@ -7,10 +7,27 @@ import { SettingsPanel } from "@/components/settings-panel";
 import { FilterPanel } from "@/components/filter-panel";
 import { Button } from "@/components/ui/button";
 import { PanelLeftClose, PanelLeft } from "lucide-react";
+
+import { useEffect } from "react";
 import { useDashboard } from "./hooks/useDashboard";
 
 export default function Dashboard() {
   const { state, actions, computed, refs } = useDashboard();
+
+  // Close filter panel when clicking outside
+  useEffect(() => {
+    if (!state.showFilters) return;
+    function handleClick(event: MouseEvent) {
+      if (
+        refs.filterRef.current &&
+        !refs.filterRef.current.contains(event.target as Node)
+      ) {
+        actions.setShowFilters(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [state.showFilters, refs.filterRef, actions]);
 
   if (state.isLoggingIn) return <div>Loading...</div>;
   if (state.loginError) return <div>{state.loginError}</div>;

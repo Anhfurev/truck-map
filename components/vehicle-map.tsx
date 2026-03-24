@@ -15,35 +15,43 @@ export function VehicleMap({
   onVehicleSelect,
 }: VehicleMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // Debug: log vehicles prop to verify coordinates
+  useEffect(() => {
+    console.log("VehicleMap vehicles:", vehicles);
+  }, [vehicles]);
   const mapRef = useRef<any>(null);
   const clusterRef = useRef<any>(null);
   const markersRef = useRef<Map<string, any>>(new Map());
   const LRef = useRef<any>(null);
   const initializedRef = useRef(false);
 
-  // INIT LEAFLET + MAP ONLY ONCE
   useEffect(() => {
     if (initializedRef.current) return;
     initializedRef.current = true;
 
-    let map: any;
-    let cluster: any;
+    let cancelled = false;
 
     const init = async () => {
       const leaflet = await import("leaflet");
       const L = leaflet.default || leaflet;
 
-      await import("leaflet.markercluster");
+      if (cancelled) return;
 
+      await import("leaflet.markercluster");
       await import("leaflet/dist/leaflet.css");
       await import("leaflet.markercluster/dist/MarkerCluster.css");
       await import("leaflet.markercluster/dist/MarkerCluster.Default.css");
+
+      if (cancelled) return;
 
       LRef.current = L;
 
       if (!containerRef.current) return;
 
-      map = L.map(containerRef.current, {
+      // Fix: clear container before initializing map
+      containerRef.current.innerHTML = "";
+
+      const map = L.map(containerRef.current, {
         center: [47.9185, 106.9177],
         zoom: 12,
         zoomControl: false,
@@ -55,7 +63,7 @@ export function VehicleMap({
         attribution: "© OpenStreetMap",
       }).addTo(map);
 
-      cluster = (L as any).markerClusterGroup({
+      const cluster = (L as any).markerClusterGroup({
         maxClusterRadius: 40,
         disableClusteringAtZoom: 16,
         showCoverageOnHover: false,
@@ -70,6 +78,8 @@ export function VehicleMap({
     init();
 
     return () => {
+      cancelled = true;
+
       mapRef.current?.remove();
       mapRef.current = null;
       clusterRef.current = null;
@@ -78,7 +88,6 @@ export function VehicleMap({
     };
   }, []);
 
-  // ICON
   const createIcon = (status: string) => {
     const L = LRef.current;
     if (!L) return;
@@ -109,7 +118,6 @@ export function VehicleMap({
     });
   };
 
-  // UPDATE MARKERS (NO FULL REBUILD → NO LAG)
   useEffect(() => {
     const L = LRef.current;
     const map = mapRef.current;
@@ -118,10 +126,8 @@ export function VehicleMap({
     if (!L || !map || !cluster) return;
 
     const existing = markersRef.current;
-
     const incomingIds = new Set(vehicles.map((v) => v.id));
 
-    // REMOVE OLD VEHICLES
     existing.forEach((marker, id) => {
       if (!incomingIds.has(id)) {
         cluster.removeLayer(marker);
@@ -129,7 +135,6 @@ export function VehicleMap({
       }
     });
 
-    // ADD OR UPDATE VEHICLES
     vehicles.forEach((v) => {
       if (!v.latitude || !v.longitude) return;
 
@@ -159,7 +164,6 @@ export function VehicleMap({
     });
   }, [vehicles]);
 
-  // FOCUS SELECTED VEHICLE
   useEffect(() => {
     if (!selectedVehicleId) return;
 
@@ -175,5 +179,38 @@ export function VehicleMap({
     marker?.openPopup();
   }, [selectedVehicleId, vehicles]);
 
-  return <div ref={containerRef} className="w-full h-full" />;
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%", background: "#e0e7ef" }} ref={containerRef} className="w-full h-full">
+      {/* Debug overlay: shows container size and vehicle count */}
+      <div
+        style={{
+          position: "absolute",
+          top: 8,
+          left: 8,
+          zIndex: 1000,
+          background: "rgba(0,0,0,0.5)",
+          color: "#fff",
+          padding: "4px 8px",
+          borderRadius: 4,
+          fontSize: 12,
+          pointerEvents: "none",
+        }}
+      >
+        Map container debug<br />
+        Size: <span id="map-debug-size"></span><br />
+        Vehicles: {vehicles.length}
+      </div>
+      <script dangerouslySetInnerHTML={{
+        __html: `
+          setTimeout(function() {
+            var el = document.getElementById('map-debug-size');
+            if (el && containerRef && containerRef.current) {
+              var rect = containerRef.current.getBoundingClientRect();
+              el.textContent = Math.round(rect.width) + 'x' + Math.round(rect.height) + 'px';
+            }
+          }, 500);
+        `
+      }} />
+    </div>
+  );
 }

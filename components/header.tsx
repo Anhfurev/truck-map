@@ -56,7 +56,7 @@ export function Header({
   }, []);
 
   return (
-    <header className="h-16 bg-card border-b border-border flex items-center justify-between px-6 relative z-1200">
+    <header className="h-16 bg-card   border-b border-border flex items-center justify-between px-6 relative z-1200">
       <div className="flex items-center gap-3">
         <div className="p-2 rounded-lg bg-primary">
           <Truck className="h-5 w-5 text-primary-foreground" />

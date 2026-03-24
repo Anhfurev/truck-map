@@ -28,7 +28,8 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
-    "leaflet-css.d.ts"
+    "leaflet-css.d.ts",
+    "tailwind.config.js"
   ],
   "exclude": ["node_modules"]
 }

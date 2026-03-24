@@ -19,7 +19,7 @@ export function useDashboard() {
   const [isLoggingIn, setIsLoggingIn] = useState(true);
   const [loginError, setLoginError] = useState<string | null>(null);
 
-  const [vehicles, setVehicles] = useState<any[]>([]);
+  // Removed vehicles state; use vehicles from SWR directly
   const [notifications, setNotifications] = useState<any[]>([]);
   const [filters, setFilters] = useState({ status: "all", speedRange: "all" });
 
@@ -76,19 +76,17 @@ export function useDashboard() {
     })();
   }, []);
 
-  const { data = [], mutate } = useSWR("/api/gps/data/latest", fetcher);
+  const { data: vehicles = [], mutate } = useSWR<any[]>(
+    "/api/gps/data/latest",
+    fetcher,
+  );
 
-  useEffect(() => {
-    setVehicles(data);
-  }, [data]);
-
-  const onlineCount = vehicles.filter((v) => v.status === "online").length;
-
+  const onlineCount = vehicles.filter((v: any) => v.status === "online").length;
   const displayedVehicles = vehicles;
 
   const onSelectVehicle = useCallback(
     (id: string) => {
-      const v = vehicles.find((x) => x.id === id);
+      const v = vehicles.find((x: any) => x.id === id);
       setSelectedVehicleId(id);
       setSelectedVehicle(v);
       setShowDetailPanel(true);
