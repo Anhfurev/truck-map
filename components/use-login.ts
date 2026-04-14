@@ -8,6 +8,15 @@ import {
   type LoginData,
 } from "./login.schema";
 
+function extractAccessToken(payload: any): string | null {
+  return (
+    payload?.accessToken ||
+    payload?.access ||
+    payload?.data?.access_token ||
+    null
+  );
+}
+
 export const useLogin = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -29,8 +38,9 @@ export const useLogin = () => {
         body: JSON.stringify({ username: data.email, password: data.password }),
       });
       const result = await res.json();
-      if (result?.access) {
-        localStorage.setItem("token", result.access);
+      const token = extractAccessToken(result);
+      if (token) {
+        localStorage.setItem("token", token);
         toast.success("Амжилттай нэвтэрлээ", { id: loadingToastId });
         // Optionally redirect here
       } else {

@@ -2,6 +2,15 @@
 
 import { useEffect, useState } from "react";
 
+function extractAccessToken(payload: any): string | null {
+  return (
+    payload?.accessToken ||
+    payload?.access ||
+    payload?.data?.access_token ||
+    null
+  );
+}
+
 export function useAuth() {
   const [isLoggingIn, setIsLoggingIn] = useState(true);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -14,21 +23,16 @@ export function useAuth() {
       return;
     }
 
-    const AUTO_LOGIN_CREDENTIALS = {
-      email: "admin@set.mn",
-      password: "SetAdmin123@",
-    };
-
     (async () => {
       try {
         const res = await fetch("/api/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(AUTO_LOGIN_CREDENTIALS),
+          body: JSON.stringify({}),
         });
 
         const data = await res.json();
-        const token = data?.data?.access_token;
+        const token = extractAccessToken(data);
 
         if (token) {
           localStorage.setItem("token", token);

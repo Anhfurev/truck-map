@@ -98,6 +98,7 @@ export default function Dashboard() {
             vehicles={computed.displayedVehicles}
             selectedVehicleId={state.selectedVehicleId}
             onVehicleSelect={actions.onSelectVehicle}
+            clusterMarkers={state.settings.clusterMarkers}
           />
         </div>
 
@@ -106,9 +107,7 @@ export default function Dashboard() {
             vehicle={state.selectedVehicle}
             contract={state.selectedContract}
             onClose={actions.closeDetail}
-            onLocate={function (): void {
-              throw new Error("Function not implemented.");
-            }}
+            onLocate={actions.onLocateSelectedVehicle}
           />
         )}
       </div>

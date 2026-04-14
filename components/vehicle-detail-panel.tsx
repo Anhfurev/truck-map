@@ -1,23 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   X,
-  Phone,
   MapPin,
-  Fuel,
   Gauge,
   Clock,
   Truck,
   Navigation,
   Calendar,
   Building2,
+  Copy,
+  Check,
+  User,
+  ShieldCheck,
+  Hash,
+  Activity,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
 import type { Vehicle } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 interface VehicleDetailPanelProps {
   vehicle: Vehicle;
@@ -34,297 +37,204 @@ export function VehicleDetailPanel({
 }: VehicleDetailPanelProps) {
   const [copied, setCopied] = useState(false);
 
-  const formatTime = (timestamp: string) => {
-    return new Date(timestamp).toLocaleString("mn-MN", {
-      month: "2-digit",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  const formatETA = (timestamp?: string) => {
-    if (!timestamp) return "Байхгүй";
-    return new Date(timestamp).toLocaleTimeString("mn-MN", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  useEffect(() => {
-    if (!copied) {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timeout);
-  }, [copied]);
-
-  const vehicleTypeLabelMap: Record<Vehicle["vehicleType"], string> = {
-    truck: "Ачааны машин",
-    van: "Фургон",
-    pickup: "Пикап",
-  };
-
-  const handleCopyCoordinates = async () => {
+  const handleCopy = async () => {
     await navigator.clipboard.writeText(
       `${vehicle.latitude.toFixed(5)}, ${vehicle.longitude.toFixed(5)}`,
     );
     setCopied(true);
-  };
-
-  const getVehicleIcon = (type: Vehicle["vehicleType"]) => {
-    switch (type) {
-      case "truck":
-        return <Truck className="h-5 w-5" />;
-      case "van":
-        return <Truck className="h-5 w-5" />;
-      case "pickup":
-        return <Truck className="h-5 w-5" />;
-    }
-  };
-
-  const getFuelColor = (level: number) => {
-    if (level > 50) return "bg-success";
-    if (level > 25) return "bg-warning";
-    return "bg-destructive";
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <div className="w-96 bg-card border-l border-border h-full flex flex-col">
-      {/* Contract Info - Show all contract fields */}
-      {contract && (
-        <div className="p-4 border-b border-border bg-primary/5">
-          <h3 className="text-sm font-semibold mb-2 text-primary">
-            Гэрээний мэдээлэл
-          </h3>
-          <div className="text-xs text-muted-foreground space-y-1">
-            <div>
-              <b>Компани:</b>{" "}
-              {contract.company || contract.contractCompany || "-"}
-            </div>
-            <div>
-              <b>Дугаар:</b> {contract.plateNo || contract.plateNumber || "-"}
-            </div>
-            <div>
-              <b>Төрөл:</b> {contract.type || "-"}
-            </div>
-            <div>
-              <b>VGA:</b> {contract.vga || "-"}
-            </div>
-            <div>
-              <b>Чиргүүл 1:</b> {contract.trailerPlateNo1 || "-"}
-            </div>
-            <div>
-              <b>Чиргүүл 2:</b> {contract.trailerPlateNo2 || "-"}
-            </div>
-            <div>
-              <b>Маршрут:</b> {contract.route || "-"}
-            </div>
-            <div>
-              <b>Төлөв:</b> {contract.status || "-"}
-            </div>
-            {/* Show all other contract fields dynamically */}
-            {Object.entries(contract).map(([key, value]) => {
-              if (
-                [
-                  "company",
-                  "contractCompany",
-                  "plateNo",
-                  "plateNumber",
-                  "type",
-                  "vga",
-                  "trailerPlateNo1",
-                  "trailerPlateNo2",
-                  "route",
-                  "status",
-                ].includes(key)
-              )
-                return null;
-              return (
-                <div key={key}>
-                  <b>{key}:</b> {String(value)}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      {/* Header */}
-      <div className="p-4 border-b border-border">
-        <div className="flex items-start justify-between mb-3">
-          <div className="flex items-center gap-3">
-            <div
-              className={`p-3 rounded-xl ${
-                vehicle.status === "online" ? "bg-success/10" : "bg-muted"
-              }`}
-            >
-              {getVehicleIcon(vehicle.vehicleType)}
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-foreground">
+    <aside className="w-[400px] bg-white/80 backdrop-blur-md border-l border-slate-200/60 h-full flex flex-col shadow-[0_-8px_30px_rgb(0,0,0,0.04)] animate-in slide-in-from-right duration-500 ease-out">
+      {/* 1. Glassy Header */}
+      <div className="relative p-6 pb-8 overflow-hidden">
+        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-48 h-48 bg-blue-50 rounded-full blur-3xl opacity-50" />
+
+        <div className="relative flex items-start justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="bg-slate-900 text-white px-3 py-1.5 rounded-lg font-mono text-xl font-bold tracking-wider shadow-lg shadow-slate-200">
                 {vehicle.plateNumber}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {/* Prefer contract.type if available, else vehicleType */}
-                {contract?.type || vehicleTypeLabelMap[vehicle.vehicleType]}
-              </p>
-              {contract?.company && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  <b>Компани:</b> {contract.company}
-                </p>
-              )}
+              </div>
+              <Badge
+                className={cn(
+                  "h-6 px-2.5 text-[10px] uppercase tracking-widest font-bold border-none",
+                  vehicle.status === "online"
+                    ? "bg-emerald-500/10 text-emerald-600"
+                    : "bg-slate-100 text-slate-400",
+                )}
+              >
+                {vehicle.status === "online" ? "Live" : "Offline"}
+              </Badge>
+            </div>
+            <div className="flex items-center gap-4 text-slate-500">
+              <span className="flex items-center gap-1.5 text-xs font-medium">
+                <Truck className="h-3.5 w-3.5" />{" "}
+                {contract?.type || "Standard Truck"}
+              </span>
+              <span className="flex items-center gap-1.5 text-xs font-medium">
+                <Hash className="h-3.5 w-3.5" /> ID: {vehicle.id.split("-")[1]}
+              </span>
             </div>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose}>
-            <X className="h-5 w-5" />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            className="rounded-full h-10 w-10 hover:bg-slate-100 transition-all active:scale-95"
+          >
+            <X className="h-5 w-5 text-slate-400" />
           </Button>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge
-            variant="outline"
-            className={
-              vehicle.status === "online"
-                ? "bg-success/10 text-success border-success/30"
-                : "bg-muted text-muted-foreground border-muted-foreground/30"
-            }
-          >
-            <span
-              className={`w-2 h-2 rounded-full mr-1.5 ${
-                vehicle.status === "online"
-                  ? "bg-success animate-pulse"
-                  : "bg-muted-foreground"
-              }`}
-            />
-            {vehicle.status === "online" ? "Онлайн" : "Офлайн"}
-          </Badge>
-          <Badge
-            variant="outline"
-            className="bg-primary/8 text-primary border-primary/20"
-          >
-            {vehicleTypeLabelMap[vehicle.vehicleType]}
-          </Badge>
         </div>
       </div>
 
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-6">
-        {/* Driver Info */}
-        <div>
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-            Жолооч
-          </h3>
-          <div className="bg-muted/50 rounded-lg p-4 space-y-3">
-            <p className="font-semibold text-foreground mb-1">
-              {vehicle.driverName}
+      <div className="flex-1 overflow-y-auto px-6 space-y-8 pb-10">
+        {/* 2. Key Stats Grid */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-2xl transition-hover hover:border-blue-100">
+            <div className="flex items-center gap-2 mb-2 text-slate-400">
+              <Gauge className="h-4 w-4" />
+              <span className="text-[10px] font-bold uppercase tracking-wider">
+                Одоогийн хурд
+              </span>
+            </div>
+            <p className="text-2xl font-black text-slate-900 italic">
+              {vehicle.speed}{" "}
+              <span className="text-xs font-medium not-italic text-slate-400">
+                км/ц
+              </span>
             </p>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              {/* Phone number removed as requested */}
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Building2 className="h-4 w-4" />
-                <span>Гэрээт компани: {vehicle.contractCompany}</span>
-              </div>
+          </div>
+          <div className="bg-slate-50/50 border border-slate-100 p-4 rounded-2xl transition-hover hover:border-blue-100">
+            <div className="flex items-center gap-2 mb-2 text-slate-400">
+              <Activity className="h-4 w-4" />
+              <span className="text-[10px] font-bold uppercase tracking-wider">
+                Ачаалал
+              </span>
+            </div>
+            <p className="text-2xl font-black text-slate-900">
+              92<span className="text-xs font-medium text-slate-400">%</span>
+            </p>
+          </div>
+        </div>
+
+        {/* 3. Driver Info Card */}
+        <div className="group relative bg-white border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-300">
+          <div className="flex items-center gap-4">
+            <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white shadow-inner">
+              <User className="h-7 w-7" />
+            </div>
+            <div className="flex-1">
+              <p className="text-[10px] font-bold text-blue-600 uppercase tracking-widest mb-0.5">
+                Үндсэн Жолооч
+              </p>
+              <h4 className="text-base font-bold text-slate-900">
+                {vehicle.driverName}
+              </h4>
+              <p className="text-xs text-slate-500 flex items-center gap-1 mt-1">
+                <Building2 className="h-3 w-3" /> {vehicle.contractCompany}
+              </p>
             </div>
           </div>
+        </div>
 
-          {/* Location Info */}
-          <div>
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-              Байршил
-            </h3>
-            <div className="space-y-3">
-              <div className="flex items-center gap-3 p-3 bg-primary/6 rounded-lg border border-primary/10">
-                <MapPin className="h-5 w-5 text-primary" />
-                <div className="flex-1">
-                  <p className="text-xs text-muted-foreground">Координат</p>
-                  <p className="text-sm font-medium text-foreground">
-                    {vehicle.latitude.toFixed(5)},{" "}
-                    {vehicle.longitude.toFixed(5)}
+        {/* 4. Tracking Timeline */}
+        <section className="space-y-4">
+          <h5 className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">
+            Ложистик статус
+          </h5>
+          <div className="relative space-y-8 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-100 before:content-['']">
+            {/* Start point */}
+            <div className="relative pl-10">
+              <div className="absolute left-0 top-1 h-6 w-6 rounded-full bg-blue-50 border-4 border-white shadow-sm flex items-center justify-center">
+                <div className="h-2 w-2 rounded-full bg-blue-500" />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">
+                    Байршил
+                  </p>
+                  <p className="text-sm font-bold text-slate-800">
+                    {vehicle.latitude.toFixed(4)},{" "}
+                    {vehicle.longitude.toFixed(4)}
                   </p>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8"
-                  onClick={handleCopyCoordinates}
+                <button
+                  onClick={handleCopy}
+                  className="p-2 rounded-lg hover:bg-slate-50 text-slate-400 transition-colors"
                 >
-                  {copied ? "Хуулсан" : "Хуулах"}
-                </Button>
+                  {copied ? (
+                    <Check className="h-4 w-4 text-emerald-500" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
+                </button>
               </div>
-              {vehicle.destination && (
-                <div className="flex items-center gap-3 p-3 bg-primary/6 rounded-lg border border-primary/10">
-                  <Navigation className="h-5 w-5 text-primary" />
-                  <div>
-                    <p className="text-xs text-muted-foreground">Очих цэг</p>
-                    <p className="text-sm font-medium text-foreground">
-                      {vehicle.destination}
-                    </p>
+            </div>
+
+            {/* Destination */}
+            <div className="relative pl-10">
+              <div className="absolute left-0 top-1 h-6 w-6 rounded-full bg-slate-100 border-4 border-white shadow-sm flex items-center justify-center">
+                <MapPin className="h-3 w-3 text-slate-400" />
+              </div>
+              <div>
+                <p className="text-[10px] font-bold text-slate-400 uppercase">
+                  Очих цэг
+                </p>
+                <p className="text-sm font-bold text-slate-800">
+                  {vehicle.destination || "Тодорхойгүй"}
+                </p>
+                {vehicle.estimatedArrival && (
+                  <div className="mt-2 inline-flex items-center gap-2 px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-bold">
+                    <Clock className="h-3 w-3" />
+                    ETA:{" "}
+                    {new Date(vehicle.estimatedArrival).toLocaleTimeString(
+                      "mn-MN",
+                      { hour: "2-digit", minute: "2-digit" },
+                    )}
                   </div>
-                </div>
-              )}
-              {vehicle.estimatedArrival && (
-                <div className="flex items-center gap-3 p-3 bg-primary/6 rounded-lg border border-primary/10">
-                  <Clock className="h-5 w-5 text-primary" />
-                  <div>
-                    <p className="text-xs text-muted-foreground">
-                      Хүрэх хугацаа
-                    </p>
-                    <p className="text-sm font-medium text-foreground">
-                      {formatETA(vehicle.estimatedArrival)}
-                    </p>
-                  </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
+        </section>
 
-          <Separator />
-
-          {/* Vehicle Stats */}
-          <div>
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-              Тээврийн үзүүлэлт
-            </h3>
-            <div className="grid grid-cols-1 gap-3">
-              <div className="p-3 bg-muted/50 rounded-lg border border-border/70">
-                <div className="flex items-center gap-2 mb-1">
-                  <Gauge className="h-4 w-4 text-primary" />
-                  <span className="text-xs text-muted-foreground">Хурд</span>
-                </div>
-                <p className="text-xl font-bold text-foreground">
-                  {vehicle.speed}{" "}
-                  <span className="text-sm font-normal">км/ц</span>
+        {/* 5. Contract Quick-View */}
+        {contract && (
+          <div className="p-5 rounded-2xl bg-slate-900 text-white relative overflow-hidden">
+            <ShieldCheck className="absolute -right-4 -bottom-4 h-24 w-24 text-white/5 rotate-12" />
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4">
+              Гэрээний хураангуй
+            </p>
+            <div className="grid grid-cols-2 gap-4 relative">
+              <div className="space-y-1">
+                <p className="text-[10px] text-slate-500 uppercase">Дугаар</p>
+                <p className="text-xs font-bold font-mono">
+                  {contract.vga || "N/A"}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-[10px] text-slate-500 uppercase">Маршрут</p>
+                <p className="text-xs font-bold truncate">
+                  {contract.route || "Local"}
                 </p>
               </div>
             </div>
           </div>
+        )}
+      </div>
 
-          <Separator />
-
-          {/* Last Update */}
-          <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border border-border/70">
-            <Calendar className="h-5 w-5 text-muted-foreground" />
-            <div>
-              <p className="text-xs text-muted-foreground">Сүүлийн шинэчлэлт</p>
-              <p className="text-sm font-medium text-foreground">
-                {formatTime(vehicle.lastUpdate)}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div className="p-4 border-t border-border space-y-2">
-          <Button className="w-full" onClick={onLocate}>
-            <MapPin className="h-4 w-4 mr-2" />
-            Газрын зураг дээр харах
-          </Button>
-          <Button variant="outline" className="w-full">
-            <Phone className="h-4 w-4 mr-2" />
-            Жолооч руу залгах
-          </Button>
+      {/* Footer Timestamp */}
+      <div className="p-6 border-t border-slate-100 flex items-center justify-between bg-slate-50/30">
+        <div className="flex items-center gap-2 text-slate-400">
+          <Calendar className="h-3.5 w-3.5" />
+          <span className="text-[10px] font-medium tracking-tight">
+            Сүүлийн шинэчлэлт:{" "}
+            {new Date(vehicle.lastUpdate).toLocaleTimeString()}
+          </span>
         </div>
       </div>
-    </div>
+    </aside>
   );
 }

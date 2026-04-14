@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { X, Map, Bell, Eye, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { X, Map, Bell, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
@@ -27,6 +27,10 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   const [localSettings, setLocalSettings] = useState(settings);
 
+  useEffect(() => {
+    setLocalSettings(settings);
+  }, [settings]);
+
   const handleChange = <K extends keyof typeof localSettings>(
     key: K,
     value: (typeof localSettings)[K],
@@ -37,7 +41,7 @@ export function SettingsPanel({
   };
 
   return (
-    <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-[2000] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-2000 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
       <div className="w-full max-w-md bg-card border border-border rounded-xl shadow-2xl">
         <div className="p-6 border-b border-border flex items-center justify-between">
           <h2 className="text-xl font-semibold text-foreground">
@@ -194,7 +198,7 @@ export function SettingsPanel({
             variant="destructive"
             onClick={() => {
               localStorage.removeItem("token");
-              window.location.href = "/login";
+              window.location.href = "/";
             }}
           >
             Гарах (Logout)

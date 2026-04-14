@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { UPSTREAM_API_BASE_URL } from "@/lib/config";
 
 export async function GET() {
   try {
-    const res = await fetch("https://ai-tos.mn/api/gps/data/latest");
+    const res = await fetch(`${UPSTREAM_API_BASE_URL}/api/gps/data/latest`);
     const data = await res.json();
     return NextResponse.json(data);
   } catch (e) {

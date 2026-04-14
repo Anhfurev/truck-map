@@ -1,216 +1,443 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import "leaflet.markercluster/dist/MarkerCluster.css";
+import "leaflet.markercluster/dist/MarkerCluster.Default.css";
+import "leaflet.markercluster";
 import type { Vehicle } from "@/lib/types";
 
 interface VehicleMapProps {
   vehicles: Vehicle[];
   selectedVehicleId: string | null;
   onVehicleSelect: (vehicleId: string) => void;
+  clusterMarkers?: boolean;
 }
+
+const DEFAULT_CENTER: [number, number] = [47.9188, 106.9176];
+const DEFAULT_ZOOM = 6;
+
+const hasValidCoordinates = (vehicle: Vehicle) => {
+  return (
+    Number.isFinite(vehicle.latitude) && Number.isFinite(vehicle.longitude)
+  );
+};
+
+const getMarkerColors = (status: Vehicle["status"], isSelected: boolean) => {
+  if (isSelected) {
+    return {
+      fillColor: "#0f172a",
+      color: "#0044ff",
+    };
+  }
+
+  return status === "online"
+    ? {
+        fillColor: "#0044ff",
+        color: "#0044ff",
+      }
+    : {
+        fillColor: "#9ca3af",
+        color: "#e5e7eb",
+      };
+};
+
+const createVehicleIcon = (status: Vehicle["status"], isSelected: boolean) => {
+  const { fillColor, color } = getMarkerColors(status, isSelected);
+  const size = isSelected ? 36 : 32;
+
+  return L.divIcon({
+    className: "",
+    html: `
+      <div style="
+        width: ${size}px;
+        height: ${size}px;
+        background: ${fillColor};
+        border: 3px solid ${color};
+        border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(0,68,255,0.28);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      ">
+        <svg
+          width="${isSelected ? 20 : 18}"
+          height="${isSelected ? 20 : 18}"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <path
+            d="M5 16L6.8 10.6C7.08 9.75 7.87 9.18 8.77 9.18H15.23C16.13 9.18 16.92 9.75 17.2 10.6L19 16"
+            stroke="white"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M4.5 16H19.5V18.1C19.5 18.65 19.05 19.1 18.5 19.1H17.9C17.35 19.1 16.9 18.65 16.9 18.1V17.6H7.1V18.1C7.1 18.65 6.65 19.1 6.1 19.1H5.5C4.95 19.1 4.5 18.65 4.5 18.1V16Z"
+            fill="white"
+          />
+          <path
+            d="M8.2 12.2H15.8"
+            stroke="${color}"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          />
+          <circle cx="7.6" cy="16.2" r="1.3" fill="${color}" />
+          <circle cx="16.4" cy="16.2" r="1.3" fill="${color}" />
+        </svg>
+      </div>
+    `,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    popupAnchor: [0, -size / 2],
+  });
+};
+
+const createLabelHtml = (vehicle: Vehicle) => {
+  return `
+    <div style="
+      background: #0044ff;
+      color: white;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      box-shadow: 0 4px 12px rgba(0, 68, 255, 0.28);
+      white-space: nowrap;
+      border: 1px solid #0044ff;
+    ">${vehicle.plateNumber}</div>
+  `;
+};
 
 export function VehicleMap({
   vehicles,
   selectedVehicleId,
   onVehicleSelect,
+  clusterMarkers = false,
 }: VehicleMapProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  // Debug: log vehicles prop to verify coordinates
+  const mapRef = useRef<L.Map | null>(null);
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const markersRef = useRef<Map<string, L.Marker>>(new Map());
+  const clusterGroupRef = useRef<
+    L.LayerGroup<any> | L.MarkerClusterGroup | null
+  >(null);
+  const initialFitDoneRef = useRef(false);
+  const latestVehiclesRef = useRef<Vehicle[]>(vehicles);
+
   useEffect(() => {
-    console.log("VehicleMap vehicles:", vehicles);
+    latestVehiclesRef.current = vehicles;
   }, [vehicles]);
-  const mapRef = useRef<any>(null);
-  const clusterRef = useRef<any>(null);
-  const markersRef = useRef<Map<string, any>>(new Map());
-  const LRef = useRef<any>(null);
-  const initializedRef = useRef(false);
 
+  // Initialize map
   useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
+    if (!mapContainerRef.current || mapRef.current) return;
 
-    let cancelled = false;
+    mapRef.current = L.map(mapContainerRef.current, {
+      center: DEFAULT_CENTER,
+      zoom: DEFAULT_ZOOM,
+      zoomControl: false,
+    });
 
-    const init = async () => {
-      const leaflet = await import("leaflet");
-      const L = leaflet.default || leaflet;
+    L.control.zoom({ position: "topright" }).addTo(mapRef.current);
 
-      if (cancelled) return;
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(mapRef.current);
 
-      await import("leaflet.markercluster");
-      await import("leaflet/dist/leaflet.css");
-      await import("leaflet.markercluster/dist/MarkerCluster.css");
-      await import("leaflet.markercluster/dist/MarkerCluster.Default.css");
+    clusterGroupRef.current = clusterMarkers
+      ? L.markerClusterGroup({
+          maxClusterRadius: 50,
+          spiderfyOnMaxZoom: true,
+          showCoverageOnHover: false,
+          animate: false,
+          animateAddingMarkers: false,
+          iconCreateFunction: (cluster) => {
+            const count = cluster.getChildCount();
 
-      if (cancelled) return;
+            return L.divIcon({
+              className: "",
+              html: `
+                <div style="
+                  width: 44px;
+                  height: 44px;
+                  border-radius: 999px;
+                  background: #0044ff;
+                  border: 3px solid #0044ff;
+                  box-shadow: 0 8px 20px rgba(0,68,255,0.32);
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  color: white;
+                  font-size: 14px;
+                  font-weight: 800;
+                  letter-spacing: 0.02em;
+                ">${count}</div>
+              `,
+              iconSize: [44, 44],
+              iconAnchor: [22, 22],
+            });
+          },
+        })
+      : L.layerGroup();
 
-      LRef.current = L;
+    mapRef.current.addLayer(clusterGroupRef.current);
 
-      if (!containerRef.current) return;
-
-      // Fix: clear container before initializing map
-      containerRef.current.innerHTML = "";
-
-      const map = L.map(containerRef.current, {
-        center: [47.9185, 106.9177],
-        zoom: 12,
-        zoomControl: false,
-      });
-
-      L.control.zoom({ position: "topright" }).addTo(map);
-
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "© OpenStreetMap",
-      }).addTo(map);
-
-      const cluster = (L as any).markerClusterGroup({
-        maxClusterRadius: 40,
-        disableClusteringAtZoom: 16,
-        showCoverageOnHover: false,
-      });
-
-      map.addLayer(cluster);
-
-      mapRef.current = map;
-      clusterRef.current = cluster;
-    };
-
-    init();
+    const sizeTimer = window.setTimeout(() => {
+      mapRef.current?.invalidateSize();
+    }, 100);
 
     return () => {
-      cancelled = true;
-
-      mapRef.current?.remove();
-      mapRef.current = null;
-      clusterRef.current = null;
+      window.clearTimeout(sizeTimer);
+      const clusterGroup = clusterGroupRef.current;
+      if (clusterGroup) {
+        clusterGroup.clearLayers();
+      }
+      markersRef.current.forEach((marker) => marker.off());
       markersRef.current.clear();
-      initializedRef.current = false;
+      clusterGroupRef.current = null;
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
     };
   }, []);
 
-  const createIcon = (status: string) => {
-    const L = LRef.current;
-    if (!L) return;
-
-    const color = status === "online" ? "#22c55e" : "#94a3b8";
-
-    return L.divIcon({
-      className: "vehicle-icon",
-      html: `
-        <div style="
-          width: 34px;
-          height: 34px;
-          background: ${color};
-          border-radius: 50%;
-          border: 3px solid white;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          box-shadow: 0 2px 10px rgba(0,0,0,0.3);
-        ">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="white">
-            <path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2a3 3 0 0 0 6 0h6a3 3 0 0 0 6 0h2v-5l-3-4zM6 18.5A1.5 1.5 0 1 1 6 15a1.5 1.5 0 0 1 0 3zm12 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>
-          </svg>
-        </div>
-      `,
-      iconSize: [34, 34],
-      iconAnchor: [17, 17],
-    });
-  };
-
   useEffect(() => {
-    const L = LRef.current;
     const map = mapRef.current;
-    const cluster = clusterRef.current;
+    const currentLayer = clusterGroupRef.current;
 
-    if (!L || !map || !cluster) return;
+    if (!map || !currentLayer) return;
 
-    const existing = markersRef.current;
-    const incomingIds = new Set(vehicles.map((v) => v.id));
+    map.removeLayer(currentLayer);
+    currentLayer.clearLayers();
+    markersRef.current.forEach((marker) => marker.off());
+    markersRef.current.clear();
 
-    existing.forEach((marker, id) => {
-      if (!incomingIds.has(id)) {
-        cluster.removeLayer(marker);
-        existing.delete(id);
+    clusterGroupRef.current = clusterMarkers
+      ? L.markerClusterGroup({
+          maxClusterRadius: 50,
+          spiderfyOnMaxZoom: true,
+          showCoverageOnHover: false,
+          animate: false,
+          animateAddingMarkers: false,
+          iconCreateFunction: (cluster) => {
+            const count = cluster.getChildCount();
+
+            return L.divIcon({
+              className: "",
+              html: `
+                <div style="
+                  width: 44px;
+                  height: 44px;
+                  border-radius: 999px;
+                  background: #0044ff;
+                  border: 3px solid #0044ff;
+                  box-shadow: 0 8px 20px rgba(0,68,255,0.32);
+                  display: flex;
+                  align-items: center;
+                  justify-content: center;
+                  color: white;
+                  font-size: 14px;
+                  font-weight: 800;
+                  letter-spacing: 0.02em;
+                ">${count}</div>
+              `,
+              iconSize: [44, 44],
+              iconAnchor: [22, 22],
+            });
+          },
+        })
+      : L.layerGroup();
+
+    map.addLayer(clusterGroupRef.current);
+  }, [clusterMarkers]);
+
+  // Update markers
+  useEffect(() => {
+    const map = mapRef.current;
+    const clusterGroup = clusterGroupRef.current;
+
+    if (!map || !clusterGroup) return;
+
+    const visibleVehicles = vehicles.filter(hasValidCoordinates);
+
+    const currentMarkerIds = new Set(markersRef.current.keys());
+    const newVehicleIds = new Set(visibleVehicles.map((vehicle) => vehicle.id));
+
+    // Remove old markers
+    currentMarkerIds.forEach((id) => {
+      if (!newVehicleIds.has(id)) {
+        const marker = markersRef.current.get(id);
+        if (marker) {
+          if (clusterGroup.hasLayer(marker)) {
+            clusterGroup.removeLayer(marker);
+          }
+          marker.off();
+          markersRef.current.delete(id);
+        }
       }
     });
 
-    vehicles.forEach((v) => {
-      if (!v.latitude || !v.longitude) return;
-
-      const existingMarker = existing.get(v.id);
+    // Update or create markers
+    visibleVehicles.forEach((vehicle) => {
+      const existingMarker = markersRef.current.get(vehicle.id);
+      const isSelected = vehicle.id === selectedVehicleId;
+      const nextLatLng = L.latLng(vehicle.latitude, vehicle.longitude);
 
       if (existingMarker) {
-        existingMarker.setLatLng([v.latitude, v.longitude]);
-        return;
+        const currentLatLng = existingMarker.getLatLng();
+        const coordinatesChanged = currentLatLng.distanceTo(nextLatLng) > 0;
+
+        if (clusterGroup.hasLayer(existingMarker)) {
+          clusterGroup.removeLayer(existingMarker);
+        }
+
+        if (coordinatesChanged) {
+          existingMarker.setLatLng(nextLatLng);
+        }
+
+        existingMarker.setIcon(createVehicleIcon(vehicle.status, isSelected));
+        existingMarker.setPopupContent(createPopupContent(vehicle));
+        existingMarker.unbindTooltip();
+        existingMarker.bindTooltip(createLabelHtml(vehicle), {
+          permanent: true,
+          direction: "top",
+          offset: [0, -10],
+          opacity: 1,
+          className: "border-0 bg-transparent shadow-none",
+        });
+        clusterGroup.addLayer(existingMarker);
+      } else {
+        const marker = L.marker(nextLatLng, {
+          icon: createVehicleIcon(vehicle.status, isSelected),
+        });
+
+        marker.bindPopup(createPopupContent(vehicle), {
+          className: "vehicle-popup",
+          maxWidth: 280,
+        });
+        marker.bindTooltip(createLabelHtml(vehicle), {
+          permanent: true,
+          direction: "top",
+          offset: [0, -10],
+          opacity: 1,
+          className: "border-0 bg-transparent shadow-none",
+        });
+
+        marker.on("click", () => {
+          onVehicleSelect(vehicle.id);
+        });
+
+        clusterGroup.addLayer(marker);
+        markersRef.current.set(vehicle.id, marker);
       }
-
-      const marker = L.marker([v.latitude, v.longitude], {
-        icon: createIcon(v.status),
-      });
-
-      marker.on("click", () => onVehicleSelect(v.id));
-
-      marker.bindPopup(`
-        <div style="font-size:13px;">
-          <b>${v.plateNumber}</b><br/>
-          Speed: ${v.speed} km/h<br/>
-          Status: ${v.status}
-        </div>
-      `);
-
-      cluster.addLayer(marker);
-      existing.set(v.id, marker);
     });
-  }, [vehicles]);
 
+    // Fit map to show all vehicles on initial load
+    if (!initialFitDoneRef.current && visibleVehicles.length > 0 && map) {
+      const bounds = L.latLngBounds(
+        visibleVehicles.map((vehicle) => [vehicle.latitude, vehicle.longitude]),
+      );
+      map.fitBounds(bounds, { padding: [50, 50] });
+      initialFitDoneRef.current = true;
+    }
+  }, [vehicles, onVehicleSelect, selectedVehicleId]);
+
+  // Handle selected vehicle
   useEffect(() => {
-    if (!selectedVehicleId) return;
+    if (!mapRef.current || !selectedVehicleId) return;
 
-    const map = mapRef.current;
-    if (!map) return;
+    const vehicle = latestVehiclesRef.current.find(
+      (item) => item.id === selectedVehicleId,
+    );
+    if (!vehicle || !hasValidCoordinates(vehicle)) return;
 
-    const v = vehicles.find((x) => x.id === selectedVehicleId);
-    if (!v) return;
-
-    map.setView([v.latitude, v.longitude], 15, { animate: true });
+    mapRef.current.setView([vehicle.latitude, vehicle.longitude], 15, {
+      animate: true,
+      duration: 0.5,
+    });
 
     const marker = markersRef.current.get(selectedVehicleId);
-    marker?.openPopup();
-  }, [selectedVehicleId, vehicles]);
+    if (marker) {
+      marker.openPopup();
+    }
+  }, [selectedVehicleId]);
 
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%", background: "#e0e7ef" }} ref={containerRef} className="w-full h-full">
-      {/* Debug overlay: shows container size and vehicle count */}
-      <div
-        style={{
-          position: "absolute",
-          top: 8,
-          left: 8,
-          zIndex: 1000,
-          background: "rgba(0,0,0,0.5)",
-          color: "#fff",
-          padding: "4px 8px",
-          borderRadius: 4,
-          fontSize: 12,
-          pointerEvents: "none",
-        }}
-      >
-        Map container debug<br />
-        Size: <span id="map-debug-size"></span><br />
-        Vehicles: {vehicles.length}
-      </div>
-      <script dangerouslySetInnerHTML={{
-        __html: `
-          setTimeout(function() {
-            var el = document.getElementById('map-debug-size');
-            if (el && containerRef && containerRef.current) {
-              var rect = containerRef.current.getBoundingClientRect();
-              el.textContent = Math.round(rect.width) + 'x' + Math.round(rect.height) + 'px';
-            }
-          }, 500);
-        `
-      }} />
-    </div>
+    <div
+      ref={mapContainerRef}
+      className="relative z-0 h-150 min-h-125 w-full border border-gray-200 md:h-full"
+    />
   );
+}
+
+function createPopupContent(vehicle: Vehicle): string {
+  const statusColor = vehicle.status === "online" ? "#0044ff" : "#9ca3af";
+  const lastUpdate = new Date(vehicle.lastUpdate).toLocaleTimeString();
+
+  return `
+    <div style="font-family: system-ui, -apple-system, sans-serif; padding: 4px; min-width: 220px;">
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+        <div style="
+          width: 10px;
+          height: 10px;
+          background: ${statusColor};
+          border-radius: 50%;
+        "></div>
+        <span style="
+          font-weight: 700;
+          font-size: 16px;
+          color: #1e293b;
+        ">${vehicle.plateNumber}</span>
+        <span style="
+          font-size: 11px;
+          padding: 2px 8px;
+          background: #f1f5f9;
+          border-radius: 10px;
+          color: #475569;
+          text-transform: capitalize;
+        ">${vehicle.vehicleType}</span>
+      </div>
+      <div style="display: grid; gap: 10px; font-size: 13px; color: #475569;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span>Driver</span>
+          <span style="font-weight: 600; color: #1e293b;">${vehicle.driverName}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span>Speed</span>
+          <span style="font-weight: 600; color: #1e293b;">${vehicle.speed} km/h</span>
+        </div>
+      
+        ${
+          vehicle.destination
+            ? `
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span>Destination</span>
+          <span style="font-weight: 600; color: #1e293b; font-size: 12px; max-width: 120px; text-align: right;">${vehicle.destination}</span>
+        </div>
+        `
+            : ""
+        }
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span>Last Update</span>
+          <span style="font-weight: 500; color: #64748b; font-size: 12px;">${lastUpdate}</span>
+        </div>
+      </div>
+      <div style="
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px solid #e2e8f0;
+        text-align: center;
+        font-size: 11px;
+        color: #0044ff;
+        cursor: pointer;
+      ">Click for full details</div>
+    </div>
+  `;
 }

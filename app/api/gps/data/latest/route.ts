@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { UPSTREAM_API_BASE_URL } from "@/lib/config";
 
 type BackendLatestGpsResponse = {
   success: boolean;
@@ -39,29 +40,27 @@ function isOnline(timestamp: string, ignitionStatus?: boolean): boolean {
 
 function normalizePlate(raw: string | undefined | null): string {
   if (!raw) return "";
-  // Uppercase, strip spaces and hyphens so formats like "2551 УБУ" and "2551УБУ" match
   return raw.toString().toUpperCase().replace(/[\s-]/g, "");
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const token = req.headers.get("authorization") || "";
+
     // 1) Fetch latest GPS data
-    const res = await fetch("https://ai-tos.mn/api/gps/data/latest", {
+    const res = await fetch(`${UPSTREAM_API_BASE_URL}/api/gps/data/latest`, {
       cache: "no-store",
     });
 
     if (!res.ok) {
-      return NextResponse.json(
-        { error: `Upstream error: ${res.status}` },
-        { status: 502 },
-      );
+      return NextResponse.json([]);
     }
 
     const json = (await res.json()) as BackendLatestGpsResponse;
     const rows = Array.isArray(json?.data) ? json.data : [];
 
     // 2) Fetch all contracts once (server-side only) and build a lookup by plate
-    const contractsRes = await fetch("https://ai-tos.mn/api/contracts", {
+    const contractsRes = await fetch(`${UPSTREAM_API_BASE_URL}/api/contracts`, {
       cache: "no-store",
     });
 
@@ -119,7 +118,6 @@ export async function GET() {
 
     return NextResponse.json(vehicles);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch data" }, { status: 500 });
+    return NextResponse.json([]);
   }
 }
-

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { UPSTREAM_API_BASE_URL } from "@/lib/config";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const upstreamUrl = new URL("https://ai-tos.mn/api/contracts");
+    const upstreamUrl = new URL(`${UPSTREAM_API_BASE_URL}/api/contracts`);
     // If backend supports server-side filtering, pass the plate to it.
     upstreamUrl.searchParams.set("plateNo", plateNo);
 
@@ -37,4 +38,3 @@ export async function GET(req: NextRequest) {
     );
   }
 }
-

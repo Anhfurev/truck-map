@@ -1,10 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Truck,
+  Search,
+  Gauge,
+  Clock,
+  ChevronRight,
+  Activity,
+  WifiOff,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Truck, Search, Gauge, Clock } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types";
 
 interface VehicleListProps {
@@ -23,162 +31,174 @@ export function VehicleList({
     "all" | "online" | "offline"
   >("all");
 
-  const filteredVehicles = vehicles.filter((vehicle) => {
-    const matchesStatus =
-      statusFilter === "all" || vehicle.status === statusFilter;
-    const matchesSearch =
-      vehicle.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      vehicle.driverName.toLowerCase().includes(searchQuery.toLowerCase());
+  // Performance: Memoize stats and filtered list
+  const counts = useMemo(
+    () => ({
+      all: vehicles.length,
+      online: vehicles.filter((v) => v.status === "online").length,
+      offline: vehicles.filter((v) => v.status === "offline").length,
+    }),
+    [vehicles],
+  );
 
-    return matchesStatus && matchesSearch;
-  });
-
-  const onlineCount = vehicles.filter((v) => v.status === "online").length;
-  const offlineCount = vehicles.filter((v) => v.status === "offline").length;
+  const filteredVehicles = useMemo(() => {
+    return vehicles.filter((vehicle) => {
+      const matchesStatus =
+        statusFilter === "all" || vehicle.status === statusFilter;
+      const matchesSearch =
+        vehicle.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        vehicle.driverName.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesStatus && matchesSearch;
+    });
+  }, [vehicles, statusFilter, searchQuery]);
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-card text-card-foreground">
-      {/* Header */}
-      <div className="p-4 border-b border-border">
-        <h2 className="text-lg font-semibold mb-3">Тээврийн жагсаалт</h2>
-        <div className="flex gap-2 mb-3">
-          <button
-            type="button"
-            onClick={() => setStatusFilter("online")}
-            className="rounded-md"
+    <div className="flex flex-col h-full bg-slate-50/50 border-r border-slate-200/60 w-80 lg:w-80 overflow-hidden">
+      {/* Header Section */}
+      <div className="p-5 bg-white space-y-4 border-b border-slate-200/60 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold tracking-tight text-slate-900 flex items-center gap-2">
+            <Activity className="h-5 w-5 text-blue-600" />
+            Хяналтын самбар
+          </h2>
+          <Badge
+            variant="outline"
+            className="bg-slate-50 text-slate-500 font-mono text-[10px]"
           >
-            <Badge
-              variant="outline"
-              className={
-                statusFilter === "online"
-                  ? "bg-success text-success-foreground border-success"
-                  : "bg-success/15 text-success border-success/30 hover:bg-success/20"
-              }
-            >
-              {onlineCount} Онлайн
-            </Badge>
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter("offline")}
-            className="rounded-md"
-          >
-            <Badge
-              variant="outline"
-              className={
-                statusFilter === "offline"
-                  ? "bg-muted-foreground text-background border-muted-foreground"
-                  : "bg-muted-foreground/15 text-muted-foreground border-muted-foreground/30 hover:bg-muted-foreground/20"
-              }
-            >
-              {offlineCount} Офлайн
-            </Badge>
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter("all")}
-            className="rounded-md"
-          >
-            <Badge
-              variant="outline"
-              className={
-                statusFilter === "all"
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-primary/8 text-primary border-primary/20 hover:bg-primary/12"
-              }
-            >
-              Бүгд
-            </Badge>
-          </button>
+            TOTAL: {counts.all}
+          </Badge>
         </div>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+
+        {/* Segmented Control Style Filters */}
+        <div className="flex p-1 bg-slate-100/80 rounded-lg gap-1">
+          {(["all", "online", "offline"] as const).map((filter) => (
+            <button
+              key={filter}
+              onClick={() => setStatusFilter(filter)}
+              className={cn(
+                "flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-wider transition-all",
+                statusFilter === filter
+                  ? "bg-white text-blue-600 shadow-sm ring-1 ring-slate-200"
+                  : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50",
+              )}
+            >
+              {filter === "online" && <Activity className="h-3 w-3" />}
+              {filter === "offline" && <WifiOff className="h-3 w-3" />}
+              {filter === "all"
+                ? "Бүгд"
+                : filter === "online"
+                  ? "Live"
+                  : "Offline"}
+              <span className="opacity-50 text-[10px]">({counts[filter]})</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Search Input */}
+        <div className="relative group">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
           <Input
-            placeholder="Тээвэр хайх..."
+            placeholder="Дугаар, жолоочийн нэрээр хайх..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 bg-muted border-border placeholder:text-muted-foreground"
+            className="pl-9 h-10 bg-slate-50 border-slate-200 focus:bg-white focus:ring-blue-500/10 transition-all text-sm placeholder:text-slate-400"
           />
         </div>
       </div>
 
-      {/* Vehicle List (ScrollArea temporarily removed to debug update depth error) */}
-      <div className="flex-1 min-h-0 overflow-y-auto">
-        <div className="p-2">
-          {filteredVehicles.map((vehicle) => (
+      {/* List Content */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-2 custom-scrollbar">
+        {filteredVehicles.map((vehicle) => {
+          const isSelected = selectedVehicleId === vehicle.id;
+          return (
             <button
               key={vehicle.id}
               onClick={() => onVehicleSelect(vehicle.id)}
-              className={`group w-full text-left p-3 rounded-xl mb-2 border transition-all duration-200 ${
-                selectedVehicleId === vehicle.id
-                  ? "border-border bg-primary/10 shadow-sm"
-                  : "border-transparent hover:bg-muted/70 hover:border-border"
-              }`}
+              className={cn(
+                "group relative w-full p-3 rounded-2xl transition-all duration-200 border text-left",
+                isSelected
+                  ? "bg-white border-blue-200 shadow-md ring-1 ring-blue-50"
+                  : "bg-transparent border-transparent hover:bg-white hover:border-slate-200 hover:shadow-sm",
+              )}
             >
-              <div className="flex items-start gap-3">
-                <div
-                  className={`mt-1 p-2 rounded-full transition-colors ${
-                    selectedVehicleId === vehicle.id
-                      ? "bg-primary text-primary-foreground"
-                      : vehicle.status === "online"
-                        ? "bg-success/20"
-                        : "bg-muted-foreground/20"
-                  }`}
-                >
-                  <Truck
-                    className={`h-4 w-4 ${
-                      selectedVehicleId === vehicle.id
-                        ? "text-primary-foreground"
-                        : vehicle.status === "online"
-                          ? "text-success"
-                          : "text-muted-foreground"
-                    }`}
+              <div className="flex items-center gap-3">
+                {/* Icon/Avatar with Status Dot */}
+                <div className="relative">
+                  <div
+                    className={cn(
+                      "p-2.5 rounded-xl transition-colors",
+                      isSelected
+                        ? "bg-blue-600 text-white"
+                        : "bg-slate-100 text-slate-500 group-hover:bg-blue-50",
+                    )}
+                  >
+                    <Truck className="h-5 w-5" />
+                  </div>
+                  <span
+                    className={cn(
+                      "absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-white shadow-sm",
+                      vehicle.status === "online"
+                        ? "bg-emerald-500"
+                        : "bg-slate-300",
+                    )}
                   />
                 </div>
+
+                {/* Vehicle Data */}
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center justify-between">
                     <span
-                      className={`font-semibold truncate ${
-                        selectedVehicleId === vehicle.id
-                          ? "text-foreground"
-                          : "text-foreground"
-                      }`}
+                      className={cn(
+                        "font-mono font-bold tracking-tight text-base",
+                        isSelected ? "text-blue-600" : "text-slate-900",
+                      )}
                     >
                       {vehicle.plateNumber}
                     </span>
-                    <div
-                      className={`w-2.5 h-2.5 rounded-full ${
-                        selectedVehicleId === vehicle.id
-                          ? "bg-primary"
-                          : vehicle.status === "online"
-                            ? "bg-success"
-                            : "bg-muted-foreground"
-                      }`}
+                    <ChevronRight
+                      className={cn(
+                        "h-4 w-4 transition-transform",
+                        isSelected
+                          ? "text-blue-400 translate-x-1"
+                          : "text-slate-300 group-hover:translate-x-0.5",
+                      )}
                     />
                   </div>
-                  <p
-                    className={`text-sm truncate ${
-                      selectedVehicleId === vehicle.id
-                        ? "text-foreground/80"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    {vehicle.driverName}
-                  </p>
-                  <div
-                    className={`flex items-center gap-3 mt-2 text-xs ${
-                      selectedVehicleId === vehicle.id
-                        ? "text-foreground/75"
-                        : "text-muted-foreground"
-                    }`}
-                  >
+
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <p className="text-xs font-medium text-slate-500 truncate">
+                      {vehicle.driverName}
+                    </p>
+                    <span className="text-[10px] text-slate-300">•</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">
+                      Cargo
+                    </span>
+                  </div>
+
+                  {/* Micro Indicators */}
+                  <div className="flex items-center gap-4 mt-2.5">
                     <div className="flex items-center gap-1">
-                      <Gauge className="h-3 w-3" />
-                      <span>{vehicle.speed} км/ц</span>
+                      <Gauge
+                        className={cn(
+                          "h-3 w-3",
+                          isSelected ? "text-blue-400" : "text-slate-400",
+                        )}
+                      />
+                      <span
+                        className={cn(
+                          "text-[11px] font-bold",
+                          isSelected ? "text-slate-700" : "text-slate-500",
+                        )}
+                      >
+                        {vehicle.speed}{" "}
+                        <span className="text-[9px] font-medium opacity-60">
+                          KM/H
+                        </span>
+                      </span>
                     </div>
                     <div className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      <span>
+                      <Clock className="h-3 w-3 text-slate-400" />
+                      <span className="text-[11px] font-medium text-slate-500 uppercase tracking-tight">
                         {new Date(vehicle.lastUpdate).toLocaleTimeString([], {
                           hour: "2-digit",
                           minute: "2-digit",
@@ -188,15 +208,23 @@ export function VehicleList({
                   </div>
                 </div>
               </div>
+
+              {/* Selection Active Bar */}
+              {isSelected && (
+                <div className="absolute left-0 top-4 bottom-4 w-1 bg-blue-600 rounded-r-full" />
+              )}
             </button>
-          ))}
-          {filteredVehicles.length === 0 && (
-            <div className="text-center py-8 text-muted-foreground">
-              <Truck className="h-8 w-8 mx-auto mb-2 opacity-50" />
-              <p>Тээвэр олдсонгүй</p>
+          );
+        })}
+
+        {filteredVehicles.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-12 text-slate-400 space-y-3">
+            <div className="p-4 bg-slate-100 rounded-full">
+              <Search className="h-6 w-6 opacity-20" />
             </div>
-          )}
-        </div>
+            <p className="text-sm font-medium">Тээвэр олдсонгүй</p>
+          </div>
+        )}
       </div>
     </div>
   );
